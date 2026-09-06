@@ -36,146 +36,133 @@ Claude: Three high-priority problems. The big one: robots.txt disallows
 
 ## Install
 
-Two prerequisites: **Python 3.10+** and the **Screaming Frog SEO Spider**
-installed on the same machine ([download](https://www.screamingfrog.co.uk/seo-spider/)).
-The free version is fine — see [the free-tier situation](#the-free-tier-situation).
+### Step 1 — the two things you need
 
-Every setup below uses `uvx`, which downloads and runs the package on demand
-with no virtualenv to manage. It ships with
-[uv](https://docs.astral.sh/uv/getting-started/installation/):
-`curl -LsSf https://astral.sh/uv/install.sh | sh` (macOS/Linux) or
-`powershell -c "irm https://astral.sh/uv/install.ps1 | iex"` (Windows).
+**Screaming Frog SEO Spider**, installed on the same computer
+([download](https://www.screamingfrog.co.uk/seo-spider/)). The free version is
+fine. **Python 3.10 or newer** — macOS and most Linux systems already have it;
+on Windows get it from [python.org](https://www.python.org/downloads/) and tick
+**"Add python.exe to PATH"** on the first screen.
 
-Prefer pip? `pip install screamingfrog-audit-mcp`, then use
-`"command": "screamingfrog-audit-mcp"` with `"args": []` in any config below.
+Then install `uv`, which runs the server for you. Open a terminal and paste one
+line:
 
-### Claude Code
+**macOS / Linux** — open *Terminal*:
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+**Windows** — open *PowerShell* (press Start, type `powershell`):
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+**Close the terminal and open a new one** so it picks up the change.
+
+### Step 2 — one command sets up your apps
+
+```bash
+uvx screamingfrog-audit-mcp --install
+```
+
+That finds Claude Desktop, Cursor and VS Code on your machine and configures
+each one. You never open a JSON file. It:
+
+- **keeps everything already in your config** — other MCP servers and settings
+  are untouched
+- **writes the full path** to the program, because Claude Desktop and other
+  desktop apps cannot find commands the way a terminal can
+- **saves a timestamped backup** before changing anything
+- **re-reads the file afterwards** to prove it is still valid, and restores your
+  backup if it is not
+- **refuses to touch a config that is already broken**, and tells you instead
+
+Want to see what it would do first? Add `--dry-run`. Want one app only?
+`--install claude-desktop`, `--install cursor` or `--install vscode`.
+
+Then **fully quit and reopen the app** — on macOS that is Cmd+Q, not just
+closing the window. Ask it: *"check my screaming frog install"*.
+
+### Command-line assistants
+
+These have their own one-liners, so there is nothing to edit:
 
 ```bash
 claude mcp add screaming-frog -- uvx screamingfrog-audit-mcp
-```
-
-Add `-s user` to make it available in every project rather than just this one.
-
-### Claude Desktop
-
-Settings → Developer → **Edit Config**, which opens `claude_desktop_config.json`:
-
-| OS | Path |
-|---|---|
-| macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` |
-| Windows | `%APPDATA%\Claude\claude_desktop_config.json` |
-
-**Use the full path to `uvx`, not just `uvx`.** Claude Desktop is a GUI app and
-does not inherit your shell `PATH`, so a bare command is not found and the app
-reports a dead server with no reason given. This is the single most common
-reason an MCP server "does not work" in Claude Desktop.
-
-Get the path with `which uvx` (macOS/Linux) or `where uvx` (Windows) — usually
-`/Users/you/.local/bin/uvx` or `C:\Users\you\.local\bin\uvx.exe`:
-
-```json
-{
-  "mcpServers": {
-    "screaming-frog": {
-      "command": "/Users/you/.local/bin/uvx",
-      "args": ["screamingfrog-audit-mcp"]
-    }
-  }
-}
-```
-
-**If the file already has content, add `mcpServers` alongside what is there —
-do not replace the file.** A config with other settings should end up looking
-like this, with your existing keys untouched:
-
-```json
-{
-  "coworkUserFilesPath": "...",
-  "preferences": { "...": "..." },
-  "mcpServers": {
-    "screaming-frog": {
-      "command": "/Users/you/.local/bin/uvx",
-      "args": ["screamingfrog-audit-mcp"]
-    }
-  }
-}
-```
-
-Then **quit Claude Desktop completely and reopen it** — it reads that file only
-at startup, and closing the window is not enough. On macOS use Cmd+Q. The server
-then appears under the tools icon in the chat box.
-
-### ChatGPT desktop app (Codex)
-
-The ChatGPT app bundles Codex and reads the **same** `~/.codex/config.toml`, so
-the command above configures both. Nothing extra to do — restart the app and
-the tools appear in Codex.
-
-> **ChatGPT on the web or mobile cannot use this server.** Those connectors call
-> a remote HTTPS endpoint, and this server is a local process that drives the
-> Screaming Frog installed on *your* machine. It has to run where the Spider is.
-
-### Hermes
-
-```bash
+codex mcp add screaming-frog -- uvx screamingfrog-audit-mcp
 hermes mcp add screaming-frog --command uvx --args screamingfrog-audit-mcp
 ```
 
-It connects, lists the tools it found, and asks which to enable — answer `Y` for
-all 14. Confirm with `hermes mcp list`, then start a new session. The entry
-lands in `~/.hermes/config.yaml`, which you can also edit directly:
+### If something is not working
 
-```yaml
-mcp_servers:
-  screaming-frog:
-    command: uvx
-    args:
-      - screamingfrog-audit-mcp
-    enabled: true
+```bash
+uvx screamingfrog-audit-mcp --doctor
 ```
 
-### Cursor
+It checks Python, the MCP SDK, whether the Spider is found *and actually runs*,
+which options your Screaming Frog version supports, your licence tier, and
+whether the audit folder is writable — then prints the exact config for your
+machine.
 
-Settings → MCP → **Add new global MCP server**, or edit `~/.cursor/mcp.json`
-directly. Same shape as Claude Desktop:
+```
+  [PASS] Python: Python 3.12.7 on Darwin
+  [PASS] MCP SDK: MCP SDK 2.1.1, using MCPServer (mcp 2.x)
+  [FAIL] SEO Spider: Screaming Frog SEO Spider not found
+    Install it from https://www.screamingfrog.co.uk/seo-spider/ ,
+    or set SCREAMING_FROG_PATH to the executable.
+```
+
+An MCP server talks over a pipe, so when it fails to start the app just shows a
+dead server with no reason. The doctor is how you see the reason.
+
+<details>
+<summary><b>Editing the config by hand instead</b></summary>
+
+`--install` exists so you do not have to, but if you prefer:
+
+| App | File |
+|---|---|
+| Claude Desktop (macOS) | `~/Library/Application Support/Claude/claude_desktop_config.json` |
+| Claude Desktop (Windows) | `%APPDATA%\Claude\claude_desktop_config.json` |
+| Cursor | `~/.cursor/mcp.json` |
+| VS Code | Command Palette → *MCP: Open User Configuration* |
+
+Three things go wrong by hand, all silently:
+
+1. **Use the full path to `uvx`, never bare `uvx`.** Desktop apps launch
+   without your shell's `PATH`. Find it with `which uvx` (macOS/Linux) or
+   `where.exe uvx` (Windows).
+2. **On Windows, double every backslash.** `C:\Users\you\...` must be written
+   `C:\\Users\\you\\...` in JSON, or the file is invalid and the app ignores
+   *every* server in it.
+3. **Add to what is already there.** Do not paste over the file.
 
 ```json
 {
   "mcpServers": {
     "screaming-frog": {
-      "command": "uvx",
+      "command": "/Users/you/.local/bin/uvx",
       "args": ["screamingfrog-audit-mcp"]
     }
   }
 }
 ```
 
-### VS Code (Copilot)
+VS Code differs: the key is `servers`, not `mcpServers`, and each entry needs
+`"type": "stdio"`.
 
-`.vscode/mcp.json` for one workspace, or run **MCP: Open User Configuration**
-for every workspace. VS Code uses `servers`, not `mcpServers`:
+</details>
 
-```json
-{
-  "servers": {
-    "screaming-frog": {
-      "type": "stdio",
-      "command": "uvx",
-      "args": ["screamingfrog-audit-mcp"]
-    }
-  }
-}
-```
+### ChatGPT, and what cannot work
 
-### Any other MCP client
+The **ChatGPT desktop app** bundles Codex and reads the same
+`~/.codex/config.toml`, so the `codex mcp add` line above configures it too.
 
-It is a standard **stdio** server: whatever the config shape, the command is
-`uvx` and the argument is `screamingfrog-audit-mcp`.
-
-The one requirement is that the client launches local processes on the machine
-where Screaming Frog is installed. Clients that only accept a remote HTTPS
-endpoint cannot drive a local crawler, whatever the config says.
+**ChatGPT on the web or on your phone cannot use this**, and no config changes
+that. Those connectors call a remote web address, while this is a program that
+runs on your computer and drives the Screaming Frog installed there. It has to
+live where the Spider lives. The same is true of any assistant that only
+accepts a remote URL.
 
 ### Optional settings
 
@@ -202,37 +189,6 @@ table in Codex):
   }
 }
 ```
-
-### First run
-
-Ask your client: **"check my screaming frog install"**. It calls `check_install`,
-which reports the binary it found, your licence tier, and what that tier can do.
-
-### If the server won't start
-
-An MCP server talks over stdio, so a startup failure shows up in your client as
-a dead server with no reason given. Run the preflight in a terminal instead:
-
-```bash
-uvx screamingfrog-audit-mcp --doctor
-```
-
-It checks your Python version, the MCP SDK, whether the SEO Spider is found
-*and actually runs*, which command-line options your build supports, your
-licence tier, and whether the audit folder is writable — then prints a config
-matching how this copy was installed.
-
-```
-  [PASS] Python: Python 3.12.7 on Darwin
-  [PASS] MCP SDK: MCP SDK 2.1.1, using MCPServer (mcp 2.x)
-  [FAIL] SEO Spider: Screaming Frog SEO Spider not found
-    Install it from https://www.screamingfrog.co.uk/seo-spider/ ,
-    or set SCREAMING_FROG_PATH to the executable.
-```
-
-Common causes: `uvx` not on the client's PATH (use an absolute path to `uvx`,
-which `which uvx` will give you), or the config edited but the app not fully
-restarted.
 
 ## The free-tier situation
 

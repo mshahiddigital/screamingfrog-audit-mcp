@@ -3,6 +3,37 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] — 2026-09-06
+
+### Added
+
+- **`--install` sets up your apps for you.** Hand-editing a client config has
+  four ways to fail silently, and a non-technical user will hit at least one:
+  pasting over a file that had other settings, using a bare `uvx` that a
+  desktop app cannot find, an unescaped Windows backslash that invalidates the
+  whole file, or editing the wrong file because the path differs per OS.
+
+  ```
+  uvx screamingfrog-audit-mcp --install
+  ```
+
+  It detects Claude Desktop, Cursor and VS Code, and for each one **merges
+  rather than replaces**, writes an **absolute** command path, takes a
+  **timestamped backup**, then **re-reads the file from disk** to prove it is
+  still valid — restoring the backup if it is not. A config that was already
+  broken is reported, never overwritten. `--dry-run` shows the plan; naming a
+  client sets up just that one.
+
+  VS Code gets its own shape automatically (`servers`, not `mcpServers`, with
+  an explicit `"type": "stdio"`).
+
+### Docs
+
+- The install guide is rewritten for someone who has never edited a config
+  file: what to install, the exact PowerShell line for Windows alongside the
+  macOS one, one command to set everything up, and the hand-editing route
+  demoted to a collapsed section that spells out the backslash-escaping rule.
+
 ## [1.3.2] — 2026-09-06
 
 ### Fixed

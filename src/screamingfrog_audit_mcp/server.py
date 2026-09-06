@@ -760,10 +760,18 @@ def main() -> None:
     if "--doctor" in sys.argv[1:]:
         from .doctor import run
         raise SystemExit(run())
+    if "--install" in sys.argv[1:]:
+        from .installer import run
+        i = sys.argv.index("--install")
+        raise SystemExit(run(sys.argv[i + 1:]))
     if {"-h", "--help"} & set(sys.argv[1:]):
         print("screamingfrog-audit-mcp — MCP server for the Screaming Frog SEO Spider\n")
-        print("  screamingfrog-audit-mcp            run the server (stdio, for MCP clients)")
-        print("  screamingfrog-audit-mcp --doctor   check this machine and print a client config")
+        print("  screamingfrog-audit-mcp                    run the server (stdio, for MCP clients)")
+        print("  screamingfrog-audit-mcp --install          set up every client found on this machine")
+        print("  screamingfrog-audit-mcp --install all      set up all supported clients")
+        print("  screamingfrog-audit-mcp --install vscode   set up one: claude-desktop | cursor | vscode")
+        print("  screamingfrog-audit-mcp --install --dry-run  show what would change, write nothing")
+        print("  screamingfrog-audit-mcp --doctor           check this machine and print a client config")
         raise SystemExit(0)
 
     AUDIT_ROOT.mkdir(parents=True, exist_ok=True)

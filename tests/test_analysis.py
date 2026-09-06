@@ -858,3 +858,92 @@ def test_ephemeral_detection_is_platform_independent():
     assert _is_ephemeral(r"C:\Users\me\.cache\uv\archive-v0\abc\Scripts\sf.exe")
     assert _is_ephemeral("/Users/me/.cache/uv/archive-v0/abc/bin/sf")
     assert not _is_ephemeral(r"C:\Users\me\.local\bin\uvx.exe")
+
+
+# ── --install: the setup path for people who do not edit JSON ────────────────
+
+def _client(monkeypatch, tmp_path, name="claude-desktop", key="mcpServers"):
+    from screamingfrog_audit_mcp import installer as inst
+
+    cfg = tmp_path / "config.json"
+    monkeypatch.setitem(inst.CLIENTS[name], "path", lambda: cfg)
+    monkeypatch.setattr(inst.shutil, "which", lambda n: "/opt/bin/uvx" if n == "uvx" else None)
+    return inst, cfg
+
+
+def test_install_preserves_unrelated_settings(monkeypatch, tmp_path):
+    """The classic disaster: pasting over a file that had other settings."""
+    inst, cfg = _client(monkeypatch, tmp_path)
+    cfg.write_text(json.dumps({"theme": "dark", "preferences": {"a": 1}}), encoding="utf-8")
+
+    r = inst.install("claude-desktop")
+    assert r["ok"]
+    d = json.loads(cfg.read_text())
+    assert d["theme"] == "dark" and d["preferences"] == {"a": 1}
+    assert d["mcpServers"]["screaming-frog"]["command"] == "/opt/bin/uvx"
+
+
+def test_install_keeps_other_mcp_servers(monkeypatch, tmp_path):
+    inst, cfg = _client(monkeypatch, tmp_path)
+    cfg.write_text(json.dumps({"mcpServers": {"other": {"command": "x"}}}), encoding="utf-8")
+
+    inst.install("claude-desktop")
+    d = json.loads(cfg.read_text())
+    assert d["mcpServers"]["other"] == {"command": "x"}
+    assert "screaming-frog" in d["mcpServers"]
+
+
+def test_install_refuses_to_touch_a_broken_config(monkeypatch, tmp_path):
+    """If their file is already invalid JSON, say so — never overwrite it."""
+    inst, cfg = _client(monkeypatch, tmp_path)
+    cfg.write_text('{"mcpServers": {,,,}', encoding="utf-8")
+    original = cfg.read_text()
+
+    r = inst.install("claude-desktop")
+    assert not r["ok"]
+    assert "not valid JSON" in r["error"]
+    assert cfg.read_text() == original, "must not modify a file it could not parse"
+
+
+def test_install_creates_a_backup(monkeypatch, tmp_path):
+    inst, cfg = _client(monkeypatch, tmp_path)
+    cfg.write_text(json.dumps({"keep": True}), encoding="utf-8")
+
+    r = inst.install("claude-desktop")
+    backup = Path(r["backup"])
+    assert backup.exists()
+    assert json.loads(backup.read_text()) == {"keep": True}
+
+
+def test_install_creates_the_file_when_absent(monkeypatch, tmp_path):
+    inst, cfg = _client(monkeypatch, tmp_path)
+    assert not cfg.exists()
+    r = inst.install("claude-desktop")
+    assert r["ok"] and r["backup"] is None
+    assert "screaming-frog" in json.loads(cfg.read_text())["mcpServers"]
+
+
+def test_vscode_uses_its_own_shape(monkeypatch, tmp_path):
+    """VS Code wants `servers` and an explicit stdio type, not `mcpServers`."""
+    inst, cfg = _client(monkeypatch, tmp_path, name="vscode")
+    inst.install("vscode")
+    d = json.loads(cfg.read_text())
+    assert "mcpServers" not in d
+    assert d["servers"]["screaming-frog"]["type"] == "stdio"
+
+
+def test_install_command_is_absolute(monkeypatch, tmp_path):
+    """A GUI client launches with the bare system PATH: relative never works."""
+    from screamingfrog_audit_mcp import installer as inst
+
+    monkeypatch.setattr(inst.shutil, "which", lambda n: "/opt/bin/uvx" if n == "uvx" else None)
+    command, args = inst.resolve_command()
+    assert Path(command).is_absolute()
+    assert args == ["screamingfrog-audit-mcp"]
+
+
+def test_dry_run_writes_nothing(monkeypatch, tmp_path):
+    inst, cfg = _client(monkeypatch, tmp_path)
+    cfg.write_text(json.dumps({"untouched": 1}), encoding="utf-8")
+    r = inst.install("claude-desktop", dry_run=True)
+    assert r["dry_run"] and json.loads(cfg.read_text()) == {"untouched": 1}
