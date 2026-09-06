@@ -38,6 +38,25 @@ def _appdata() -> Path:
     return Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
 
 
+def _localappdata() -> Path:
+    return Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
+
+
+def _app_installed(mac: str, win: str, linux: str = "") -> bool:
+    """Is the application itself present?
+
+    Detecting only the config folder misses a fresh install: Claude Desktop
+    does not write one until it is first opened, so a brand new user was told
+    "no supported client detected" when the app was sitting right there.
+    """
+    if sys.platform == "darwin":
+        return Path(f"/Applications/{mac}").exists() or (Path.home() / "Applications" / mac).exists()
+    if _win():
+        return (_localappdata() / win).exists() or (
+            Path(os.environ.get("PROGRAMFILES", r"C:\Program Files")) / win).exists()
+    return bool(linux) and (shutil.which(linux) is not None)
+
+
 def _claude_desktop() -> Path:
     if _win():
         return _appdata() / "Claude" / "claude_desktop_config.json"
@@ -63,6 +82,7 @@ CLIENTS = {
         "key": "mcpServers",
         "type": False,
         "restart": "Quit Claude Desktop completely (Cmd+Q / right-click the tray icon) and reopen it.",
+        "app": lambda: _app_installed("Claude.app", "AnthropicClaude"),
     },
     "cursor": {
         "label": "Cursor",
@@ -70,6 +90,7 @@ CLIENTS = {
         "key": "mcpServers",
         "type": False,
         "restart": "Restart Cursor.",
+        "app": lambda: _app_installed("Cursor.app", r"Programs\cursor", "cursor"),
     },
     "vscode": {
         "label": "VS Code",
@@ -77,6 +98,7 @@ CLIENTS = {
         "key": "servers",
         "type": True,
         "restart": "Reload the VS Code window (Command Palette -> Developer: Reload Window).",
+        "app": lambda: _app_installed("Visual Studio Code.app", r"Programs\Microsoft VS Code", "code"),
     },
 }
 
@@ -169,11 +191,16 @@ def install(client: str, env: dict | None = None, dry_run: bool = False) -> dict
 
 
 def detect() -> list[str]:
-    """Clients that look installed, by whether their config folder exists."""
+    """Clients present on this machine.
+
+    Either the application is installed or a config already exists. Checking
+    only the config would miss a freshly installed app that has never been
+    opened, which is exactly the case a first-time user is in.
+    """
     found = []
     for name, spec in CLIENTS.items():
         p = spec["path"]()
-        if p.exists() or p.parent.exists():
+        if p.exists() or spec["app"]():
             found.append(name)
     return found
 

@@ -950,3 +950,44 @@ def test_dry_run_writes_nothing(monkeypatch, tmp_path):
     cfg.write_text(json.dumps({"untouched": 1}), encoding="utf-8")
     r = inst.install("claude-desktop", dry_run=True)
     assert r["dry_run"] and json.loads(cfg.read_text()) == {"untouched": 1}
+
+
+def test_detects_a_freshly_installed_app_with_no_config_yet(monkeypatch, tmp_path):
+    """Claude Desktop writes no config until first launch. Detecting only the
+    config told a brand-new user 'no supported client detected' while the app
+    sat right there."""
+    from screamingfrog_audit_mcp import installer as inst
+
+    missing = tmp_path / "never-created.json"
+    monkeypatch.setitem(inst.CLIENTS["claude-desktop"], "path", lambda: missing)
+    monkeypatch.setitem(inst.CLIENTS["claude-desktop"], "app", lambda: True)
+    monkeypatch.setitem(inst.CLIENTS["cursor"], "path", lambda: missing)
+    monkeypatch.setitem(inst.CLIENTS["cursor"], "app", lambda: False)
+    monkeypatch.setitem(inst.CLIENTS["vscode"], "path", lambda: missing)
+    monkeypatch.setitem(inst.CLIENTS["vscode"], "app", lambda: False)
+
+    assert inst.detect() == ["claude-desktop"]
+
+
+def test_windows_config_paths_use_appdata(monkeypatch):
+    """These paths cannot be exercised from a Mac, so pin them explicitly."""
+    from screamingfrog_audit_mcp import installer as inst
+
+    monkeypatch.setattr(inst.sys, "platform", "win32")
+    monkeypatch.setenv("APPDATA", r"C:\Users\me\AppData\Roaming")
+
+    claude = str(inst._claude_desktop()).replace("\\", "/")
+    vscode = str(inst._vscode()).replace("\\", "/")
+    assert claude.endswith("AppData/Roaming/Claude/claude_desktop_config.json")
+    assert vscode.endswith("AppData/Roaming/Code/User/mcp.json")
+
+
+def test_macos_config_paths():
+    from screamingfrog_audit_mcp import installer as inst
+
+    if inst.sys.platform != "darwin":
+        return
+    assert str(inst._claude_desktop()).endswith(
+        "Library/Application Support/Claude/claude_desktop_config.json")
+    assert str(inst._vscode()).endswith(
+        "Library/Application Support/Code/User/mcp.json")

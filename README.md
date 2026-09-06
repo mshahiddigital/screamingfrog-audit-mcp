@@ -83,6 +83,62 @@ Want to see what it would do first? Add `--dry-run`. Want one app only?
 Then **fully quit and reopen the app** — on macOS that is Cmd+Q, not just
 closing the window. Ask it: *"check my screaming frog install"*.
 
+<details>
+<summary><b>Only using Claude Desktop? Full walkthrough, Mac and Windows</b></summary>
+
+You still need a terminal **once**, to install the pieces. After that you never
+open one again — everything happens inside Claude Desktop.
+
+**1. Install Screaming Frog SEO Spider**
+[Download it](https://www.screamingfrog.co.uk/seo-spider/) and open it once so
+it finishes setting itself up. The free version is fine. Then close it.
+
+**2. Install Python** (skip on macOS, it is already there)
+Windows: [python.org/downloads](https://www.python.org/downloads/), run the
+installer, and **tick "Add python.exe to PATH"** on the first screen. That
+checkbox matters; without it nothing below works.
+
+**3. Open a terminal**
+- **macOS** — press Cmd+Space, type `Terminal`, press Enter
+- **Windows** — press the Start key, type `powershell`, press Enter
+
+**4. Install uv** — copy the line for your system, paste, press Enter
+
+macOS:
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+Windows:
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+**5. Close that terminal window and open a new one.** It needs a fresh start to
+see what you just installed.
+
+**6. Set up Claude Desktop** — paste this and press Enter:
+```bash
+uvx screamingfrog-audit-mcp --install claude-desktop
+```
+You should see `[ OK ] Claude Desktop: Added to ...`. It writes the settings
+file for you and backs up anything already there.
+
+**7. Fully quit Claude Desktop and reopen it**
+- **macOS** — Cmd+Q. Closing the window is not enough
+- **Windows** — right-click the Claude icon near the clock, choose Quit
+
+**8. Check it worked.** In Claude Desktop, ask:
+> check my screaming frog install
+
+It should report the Spider it found and your licence tier. Then try:
+> crawl example.com and tell me what is broken
+
+**If step 6 says "command not found"**, step 5 was skipped — close the terminal
+and open a new one. **If Claude Desktop shows no tools**, it was not fully
+quit; use Cmd+Q or the tray icon, not the window close button.
+
+</details>
+
 ### Command-line assistants
 
 These have their own one-liners, so there is nothing to edit:

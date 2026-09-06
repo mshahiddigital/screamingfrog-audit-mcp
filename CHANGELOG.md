@@ -3,6 +3,28 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.4.1] — 2026-09-06
+
+### Fixed
+
+- **A brand-new user was told "no supported client detected"** while the app was
+  sitting right there. Detection only looked for the *config* file, and Claude
+  Desktop does not write one until it is first opened — precisely the state a
+  first-time installer is in. It now detects the **application** as well, on
+  both macOS and Windows.
+
+### Added
+
+- **A complete Claude Desktop walkthrough** for someone using nothing else: no
+  Claude Code, no VS Code, no terminal experience. Eight numbered steps from
+  nothing installed, with the Windows and macOS commands side by side, and the
+  two failure modes that actually happen (terminal not reopened after installing
+  `uv`; the app closed rather than fully quit).
+- **CI now runs the installer on each real OS**, rather than only unit-testing
+  its logic. A Windows runner resolves the real `%APPDATA%` paths, writes a
+  config, and reads it back to prove it parses and that existing settings
+  survive — none of which can be checked from a Mac.
+
 ## [1.4.0] — 2026-09-06
 
 ### Added

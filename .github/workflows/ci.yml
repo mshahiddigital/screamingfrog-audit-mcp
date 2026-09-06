@@ -38,6 +38,37 @@ jobs:
             exit 1
           fi
 
+      # Actually run the installer on each real OS, not just unit-test its
+      # logic. This is what proves the Windows %APPDATA% paths and the
+      # backslash handling, which cannot be checked from a Mac.
+      - name: Installer resolves real per-OS paths
+        shell: bash
+        run: |
+          out=$(python -m screamingfrog_audit_mcp --install --dry-run claude-desktop cursor vscode)
+          echo "$out"
+          echo "$out" | grep -q "claude_desktop_config.json" || { echo "no Claude Desktop path"; exit 1; }
+          echo "$out" | grep -q "mcp.json" || { echo "no VS Code/Cursor path"; exit 1; }
+
+      - name: Installer writes a valid config on this OS
+        shell: python
+        run: |
+          import json, os, tempfile
+          from pathlib import Path
+          from screamingfrog_audit_mcp import installer as inst
+
+          tmp = Path(tempfile.mkdtemp())
+          cfg = tmp / "claude_desktop_config.json"
+          cfg.write_text(json.dumps({"preferences": {"keep": True}}), encoding="utf-8")
+          inst.CLIENTS["claude-desktop"]["path"] = lambda: cfg
+
+          r = inst.install("claude-desktop")
+          assert r["ok"], r
+          d = json.loads(cfg.read_text(encoding="utf-8"))   # must parse on Windows too
+          assert d["preferences"] == {"keep": True}, "existing settings lost"
+          cmd = d["mcpServers"]["screaming-frog"]["command"]
+          assert Path(cmd).is_absolute(), f"not absolute: {cmd}"
+          print("installer OK on", os.name, "->", cmd)
+
   sdk-majors:
     # A fresh resolve of "mcp" now lands on 2.x, where FastMCP was renamed to
     # MCPServer. Importing under both majors is pinned by a test, but only a
