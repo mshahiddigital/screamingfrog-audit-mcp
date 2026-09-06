@@ -880,7 +880,10 @@ def test_install_preserves_unrelated_settings(monkeypatch, tmp_path):
     assert r["ok"]
     d = json.loads(cfg.read_text())
     assert d["theme"] == "dark" and d["preferences"] == {"a": 1}
-    assert d["mcpServers"]["screaming-frog"]["command"] == "/opt/bin/uvx"
+    # Compare against what resolve_command() produces rather than a literal:
+    # Path("/opt/bin/uvx").resolve() becomes "D:\opt\bin\uvx" on Windows.
+    assert d["mcpServers"]["screaming-frog"]["command"] == inst.resolve_command()[0]
+    assert d["mcpServers"]["screaming-frog"]["args"] == ["screamingfrog-audit-mcp"]
 
 
 def test_install_keeps_other_mcp_servers(monkeypatch, tmp_path):
