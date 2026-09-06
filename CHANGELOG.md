@@ -3,6 +3,21 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.3.2] — 2026-09-06
+
+### Fixed
+
+- **The config `--doctor` printed was invalid JSON on Windows.** It was built
+  by string formatting, so the backslashes in `C:\Users\…\uvx.exe` were
+  emitted raw. Pasting it produced a config the client rejected outright —
+  taking every *other* server in the file down with it. It is now built with
+  `json.dumps`, which escapes them. Caught by CI on windows-latest; the fix in
+  1.3.1 had made the doctor start printing Windows paths for the first time.
+- **Ephemeral-path detection missed on Windows-style paths.** It normalised via
+  `Path.as_posix()`, but a Windows path inspected on POSIX is treated as one
+  long segment, so the backslashes survived and every check missed. Separators
+  are now normalised directly.
+
 ## [1.3.1] — 2026-09-06
 
 ### Fixed

@@ -10,6 +10,7 @@ Every check is non-destructive and read-only.
 
 from __future__ import annotations
 
+import json
 import os
 import platform
 import shutil
@@ -169,7 +170,10 @@ def _is_ephemeral(path: str) -> bool:
     changes on every version. Pasting it into a client config gives you a setup
     that works today and dies silently the next time the cache is cleaned.
     """
-    p = Path(path).as_posix().lower()
+    # Normalise separators by hand rather than via Path: a Windows path
+    # inspected on POSIX is treated as one long segment, so as_posix() leaves
+    # the backslashes alone and every check silently misses.
+    p = str(path).replace("\\", "/").lower()
     return "/.cache/uv/" in p or "/uv/archive-" in p or "/pipx/" in p
 
 
@@ -197,16 +201,12 @@ def _client_config() -> str:
         command, args = str(Path(argv0).resolve()), []
     else:
         command, args = sys.executable, ["-m", "screamingfrog_audit_mcp"]
-    arg_lines = "".join(f'\n        "{a}",' for a in args).rstrip(",")
-    return (
-        '{\n'
-        '  "mcpServers": {\n'
-        '    "screaming-frog": {\n'
-        f'      "command": "{command}",\n'
-        f'      "args": [{arg_lines}\n      ]\n'
-        '    }\n'
-        '  }\n'
-        '}'
+    # json.dumps, never string formatting: a Windows path is full of
+    # backslashes and hand-built JSON emits them raw, so the snippet the user
+    # pastes is invalid JSON and the client refuses the whole config file.
+    return json.dumps(
+        {"mcpServers": {"screaming-frog": {"command": command, "args": args}}},
+        indent=2,
     )
 
 

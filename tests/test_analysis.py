@@ -828,3 +828,33 @@ def test_recommended_command_is_always_absolute(monkeypatch, tmp_path):
     command = cfg["mcpServers"]["screaming-frog"]["command"]
     assert Path(command).is_absolute(), f"not absolute: {command}"
     assert not re.match(r"^\w+$", command), "a bare name will not resolve in a GUI client"
+
+
+def test_windows_config_is_valid_json(monkeypatch):
+    """A Windows path is full of backslashes. Hand-built JSON emits them raw,
+    so the snippet the user pastes is invalid and the client rejects the whole
+    config file. CI caught exactly this on windows-latest."""
+    import json
+
+    from screamingfrog_audit_mcp import doctor as doc
+
+    monkeypatch.setattr(
+        doc.sys, "argv",
+        [r"C:\Users\me\.cache\uv\archive-v0\abc\Scripts\screamingfrog-audit-mcp.exe"])
+    monkeypatch.setattr(doc.shutil, "which", lambda n: r"C:\Users\me\.local\bin\uvx.exe")
+
+    cfg = doc._client_config()
+    parsed = json.loads(cfg)                       # must not raise
+    assert parsed["mcpServers"]["screaming-frog"]["command"] == \
+        r"C:\Users\me\.local\bin\uvx.exe"
+    assert r"\\" in cfg, "backslashes must be escaped in the emitted JSON"
+
+
+def test_ephemeral_detection_is_platform_independent():
+    """A Windows path inspected on POSIX is one long segment, so as_posix()
+    leaves the backslashes and every check silently misses."""
+    from screamingfrog_audit_mcp.doctor import _is_ephemeral
+
+    assert _is_ephemeral(r"C:\Users\me\.cache\uv\archive-v0\abc\Scripts\sf.exe")
+    assert _is_ephemeral("/Users/me/.cache/uv/archive-v0/abc/bin/sf")
+    assert not _is_ephemeral(r"C:\Users\me\.local\bin\uvx.exe")
