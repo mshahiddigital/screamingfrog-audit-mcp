@@ -66,36 +66,45 @@ Settings → Developer → **Edit Config**, which opens `claude_desktop_config.j
 | macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` |
 | Windows | `%APPDATA%\Claude\claude_desktop_config.json` |
 
+**Use the full path to `uvx`, not just `uvx`.** Claude Desktop is a GUI app and
+does not inherit your shell `PATH`, so a bare command is not found and the app
+reports a dead server with no reason given. This is the single most common
+reason an MCP server "does not work" in Claude Desktop.
+
+Get the path with `which uvx` (macOS/Linux) or `where uvx` (Windows) — usually
+`/Users/you/.local/bin/uvx` or `C:\Users\you\.local\bin\uvx.exe`:
+
 ```json
 {
   "mcpServers": {
     "screaming-frog": {
-      "command": "uvx",
+      "command": "/Users/you/.local/bin/uvx",
       "args": ["screamingfrog-audit-mcp"]
     }
   }
 }
 ```
 
-**Quit and reopen Claude Desktop** — it only reads that file at startup, and a
-window reload is not enough. The server then appears under the tools icon in
-the chat box.
+**If the file already has content, add `mcpServers` alongside what is there —
+do not replace the file.** A config with other settings should end up looking
+like this, with your existing keys untouched:
 
-### Codex CLI
-
-```bash
-codex mcp add screaming-frog -- uvx screamingfrog-audit-mcp
+```json
+{
+  "coworkUserFilesPath": "...",
+  "preferences": { "...": "..." },
+  "mcpServers": {
+    "screaming-frog": {
+      "command": "/Users/you/.local/bin/uvx",
+      "args": ["screamingfrog-audit-mcp"]
+    }
+  }
+}
 ```
 
-Check it with `codex mcp list`. That writes to `~/.codex/config.toml`, which you
-can also edit by hand — note TOML, not JSON, and `mcp_servers` with an
-underscore:
-
-```toml
-[mcp_servers.screaming-frog]
-command = "uvx"
-args = ["screamingfrog-audit-mcp"]
-```
+Then **quit Claude Desktop completely and reopen it** — it reads that file only
+at startup, and closing the window is not enough. On macOS use Cmd+Q. The server
+then appears under the tools icon in the chat box.
 
 ### ChatGPT desktop app (Codex)
 

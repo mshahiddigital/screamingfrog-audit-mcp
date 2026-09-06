@@ -783,3 +783,48 @@ def test_long_standing_flag_is_withheld_only_when_the_build_denies_it(tmp_path, 
     monkeypatch.setattr(c, "accepted_names", lambda kind: {"Crawl Overview"})
     monkeypatch.setattr(c, "_FLAG_CACHE", {"--headless", "--export-tabs"})  # no --save-report
     assert "--save-report" not in c.export_args(tmp_path)
+
+
+# ── the config the doctor tells people to paste ──────────────────────────────
+
+def test_uvx_cache_path_is_never_recommended(monkeypatch):
+    """Run via uvx, argv[0] is a content-addressed cache path that changes on
+    every upgrade. Pasting it gives a config that works today and dies later."""
+    from screamingfrog_audit_mcp import doctor as doc
+
+    monkeypatch.setattr(
+        doc.sys, "argv",
+        ["/Users/x/.cache/uv/archive-v0/msp-onOhYAVjFPdGH1v6T/bin/screamingfrog-audit-mcp"])
+    monkeypatch.setattr(doc.shutil, "which", lambda n: "/Users/x/.local/bin/uvx")
+
+    cfg = doc._client_config()
+    assert ".cache/uv" not in cfg
+    assert "/Users/x/.local/bin/uvx" in cfg
+    assert "screamingfrog-audit-mcp" in cfg
+
+
+def test_ephemeral_detection():
+    from screamingfrog_audit_mcp.doctor import _is_ephemeral
+
+    assert _is_ephemeral("/Users/x/.cache/uv/archive-v0/abc/bin/sf")
+    assert _is_ephemeral("/home/x/.local/pipx/venvs/sf/bin/sf")
+    assert not _is_ephemeral("/usr/local/bin/screamingfrog-audit-mcp")
+    assert not _is_ephemeral("/Users/x/venv/bin/screamingfrog-audit-mcp")
+
+
+def test_recommended_command_is_always_absolute(monkeypatch, tmp_path):
+    """GUI clients like Claude Desktop launch with the bare system PATH, so a
+    relative command is simply not found and the server looks dead."""
+    import json
+    import re
+
+    from screamingfrog_audit_mcp import doctor as doc
+
+    script = tmp_path / "screamingfrog-audit-mcp"
+    script.write_text("#!/bin/sh\n", encoding="utf-8")
+    monkeypatch.setattr(doc.sys, "argv", [str(script)])
+
+    cfg = json.loads(doc._client_config())
+    command = cfg["mcpServers"]["screaming-frog"]["command"]
+    assert Path(command).is_absolute(), f"not absolute: {command}"
+    assert not re.match(r"^\w+$", command), "a bare name will not resolve in a GUI client"

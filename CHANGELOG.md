@@ -3,6 +3,28 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.3.1] — 2026-09-06
+
+### Fixed
+
+- **`--doctor` recommended a config that breaks later.** Run through `uvx`, it
+  printed the uv *cache* path it happened to be executing from
+  (`~/.cache/uv/archive-v0/…`). That directory is content-addressed and changes
+  on every upgrade, so anyone who pasted it got a setup that worked that day and
+  died silently the next time the cache was cleaned. It now emits the durable
+  form: an absolute path to `uvx` plus the package name.
+- **The recommended command is now always absolute.** GUI clients such as
+  Claude Desktop launch with the bare system `PATH` and do not see
+  `~/.local/bin`, so a relative command is not found and the client reports a
+  dead server with no reason. This is the most common cause of an MCP server
+  that "does not work" there.
+
+### Docs
+
+- The Claude Desktop section now shows adding `mcpServers` **alongside**
+  existing keys rather than replacing the file, explains the `PATH` problem and
+  how to find `uvx`, and notes that the app must be fully quit, not just closed.
+
 ## [1.3.0] — 2026-09-01
 
 ### Added

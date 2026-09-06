@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 import platform
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -161,10 +162,39 @@ def _check_allowlist() -> tuple[str, str, str]:
     return PASS, f"Crawl allowlist active: {', '.join(domains)}", ""
 
 
+def _is_ephemeral(path: str) -> bool:
+    """True for a uv/pipx cache path that will not survive an upgrade.
+
+    `uvx` runs the package from a content-addressed cache directory whose name
+    changes on every version. Pasting it into a client config gives you a setup
+    that works today and dies silently the next time the cache is cleaned.
+    """
+    p = Path(path).as_posix().lower()
+    return "/.cache/uv/" in p or "/uv/archive-" in p or "/pipx/" in p
+
+
+def _uvx_path() -> str:
+    """Absolute path to uvx, because GUI clients do not inherit the shell PATH.
+
+    Claude Desktop and friends launch with the bare system PATH, so a plain
+    "uvx" is simply not found and the client reports a dead server with no
+    reason. An absolute path removes the whole class of failure.
+    """
+    found = shutil.which("uvx")
+    if found:
+        return found
+    guess = Path.home() / ".local" / "bin" / "uvx"
+    return str(guess) if guess.exists() else "uvx"
+
+
 def _client_config() -> str:
     """The exact snippet to paste, matching how this copy was installed."""
-    if Path(sys.argv[0]).name.startswith("screamingfrog-audit-mcp"):
-        command, args = sys.argv[0], []
+    argv0 = sys.argv[0]
+    if _is_ephemeral(argv0) or _is_ephemeral(sys.executable):
+        # Running from a throwaway cache: hand back the durable uvx form.
+        command, args = _uvx_path(), ["screamingfrog-audit-mcp"]
+    elif Path(argv0).name.startswith("screamingfrog-audit-mcp"):
+        command, args = str(Path(argv0).resolve()), []
     else:
         command, args = sys.executable, ["-m", "screamingfrog_audit_mcp"]
     arg_lines = "".join(f'\n        "{a}",' for a in args).rstrip(",")
