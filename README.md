@@ -1,6 +1,13 @@
-# screamingfrog-audit-mcp
+<p align="center">
+  <img src="assets/banner.svg" alt="screamingfrog-audit-mcp — drive the Screaming Frog SEO Spider from any MCP client" width="100%">
+</p>
 
-[![CI](https://github.com/mshahiddigital/screamingfrog-audit-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/mshahiddigital/screamingfrog-audit-mcp/actions/workflows/ci.yml) [![PyPI](https://img.shields.io/pypi/v/screamingfrog-audit-mcp)](https://pypi.org/project/screamingfrog-audit-mcp/) [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+<p align="center">
+  <a href="https://github.com/mshahiddigital/screamingfrog-audit-mcp/actions/workflows/ci.yml"><img src="https://github.com/mshahiddigital/screamingfrog-audit-mcp/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://pypi.org/project/screamingfrog-audit-mcp/"><img src="https://img.shields.io/pypi/v/screamingfrog-audit-mcp" alt="PyPI"></a>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="Python 3.10+"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT"></a>
+</p>
 
 Drive the [Screaming Frog SEO Spider](https://www.screamingfrog.co.uk/seo-spider/)
 from Claude, Cursor, or any other MCP client. Crawl a site, get a ranked issue
