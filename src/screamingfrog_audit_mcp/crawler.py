@@ -39,7 +39,10 @@ UA = "Mozilla/5.0 (compatible; screamingfrog-audit-mcp/1.0; +https://pypi.org/pr
 # ask of a crawl. --skip-empty means a clean site simply produces fewer files.
 REPORTS = [
     "Crawl Overview",
+    # 25.2 split this report in two and renamed it. Both spellings are listed;
+    # the live-binary check below keeps whichever this build has.
     "Issues Overview",
+    "Issues Overview:Found in Crawl",
     "Redirects:All Redirects",
     "Redirects:Redirect Chains",
     "Redirects:Redirects to Error",
@@ -290,6 +293,12 @@ def export_args(out_dir: Path, everything: bool = False,
     else:
         reports, dropped_r = _filtered(REPORTS, "save-report")
         tabs, dropped_t = _filtered(TABS, "export-tabs")
+        if not accepted_names("save-report"):
+            # Names could not be checked. One wrong name aborts the crawl, so
+            # never send both spellings blind.
+            reports = [r for r in reports if r != "Issues Overview:Found in Crawl"]
+        if any(n.startswith("Issues Overview") for n in reports):
+            dropped_r = [n for n in dropped_r if not n.startswith("Issues Overview")]
         for name in dropped_r + dropped_t:
             print(f"  Skipping unrecognised export: {name}")
 

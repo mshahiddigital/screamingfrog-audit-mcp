@@ -49,7 +49,8 @@ def _num(value, default=0.0) -> float:
 def read_issues(folder: Path) -> list[dict]:
     """Screaming Frog's own Issues Overview, ranked."""
     issues = []
-    for row in load_csv(folder, "issues_overview_report.csv"):
+    found = sorted(folder.glob("issues_overview*.csv"), key=lambda p: ("all" in p.stem, p.name))
+    for row in load_csv(folder, found[0].name) if found else []:
         issues.append({
             "issue": (row.get("Issue Name") or "").strip(),
             "type": (row.get("Issue Type") or "").strip(),

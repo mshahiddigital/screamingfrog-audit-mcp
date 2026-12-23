@@ -991,3 +991,23 @@ def test_macos_config_paths():
         "Library/Application Support/Claude/claude_desktop_config.json")
     assert str(inst._vscode()).endswith(
         "Library/Application Support/Code/User/mcp.json")
+
+
+def test_renamed_issues_overview_is_requested(monkeypatch, tmp_path):
+    """Screaming Frog 25.2 renamed the report; the old name alone gave a false 100/100."""
+    from screamingfrog_audit_mcp import crawler
+    monkeypatch.setattr(crawler, "accepted_names", lambda kind: {"Issues Overview:Found in Crawl", "Issues Overview:All Issues", "Internal:All"})
+    monkeypatch.setattr(crawler, "_usable", lambda f: True)
+    monkeypatch.setattr(crawler, "_usable_or_unknown", lambda f: True)
+    args = crawler.export_args(tmp_path)
+    assert "Issues Overview:Found in Crawl" in args[args.index("--save-report") + 1]
+
+
+def test_both_issue_report_names_are_never_sent_unchecked(monkeypatch, tmp_path):
+    from screamingfrog_audit_mcp import crawler
+    monkeypatch.setattr(crawler, "accepted_names", lambda kind: set())
+    monkeypatch.setattr(crawler, "_usable", lambda f: True)
+    monkeypatch.setattr(crawler, "_usable_or_unknown", lambda f: True)
+    args = crawler.export_args(tmp_path)
+    sent = args[args.index("--save-report") + 1].split(",")
+    assert [n for n in sent if n.startswith("Issues Overview")] == ["Issues Overview"]

@@ -3,6 +3,14 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.4.2] — 2026-12-23
+
+### Fixed
+
+- **Every site scored 100/100 with no issues on Screaming Frog 25.2.** That release
+  renamed the `Issues Overview` report to `Issues Overview:Found in Crawl`, so the
+  default crawl skipped it. Both names are now requested.
+
 ## [1.4.1] — 2026-09-06
 
 ### Fixed
