@@ -124,6 +124,24 @@ class Jobs:
             return True
         return bool(state) and not state.startswith("Z")
 
+    def running_in(self, folder: Path) -> str | None:
+        """The id of the job still writing to this crawl folder, if there is one."""
+        for p in self.dir.glob("*.json"):
+            try:
+                job = json.loads(p.read_text(encoding="utf-8"))
+                same = Path(job["output_dir"]).resolve() == folder.resolve()
+            except (OSError, ValueError, KeyError):
+                continue
+            if not same or job.get("state") != "running" or not self.running(job):
+                continue
+            # The runner's last line. Without this check, an old job whose pid
+            # the system has given to something else would look alive forever.
+            log = folder / "runner.log"
+            if log.exists() and "\nDone: " in "\n" + log.read_text(encoding="utf-8", errors="replace"):
+                continue
+            return job["job_id"]
+        return None
+
     def cancel(self, job: dict) -> None:
         pid = job["pid"]
         if sys.platform == "win32":

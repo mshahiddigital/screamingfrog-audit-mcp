@@ -6,6 +6,7 @@ derived analysis are verified on a machine that has never seen the SEO Spider.
 
 import csv
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -1011,3 +1012,62 @@ def test_both_issue_report_names_are_never_sent_unchecked(monkeypatch, tmp_path)
     args = crawler.export_args(tmp_path)
     sent = args[args.index("--save-report") + 1].split(",")
     assert [n for n in sent if n.startswith("Issues Overview")] == ["Issues Overview"]
+
+
+def _job(tmp_path, monkeypatch, alive=True):
+    from screamingfrog_audit_mcp import server
+    from screamingfrog_audit_mcp.jobs import Jobs
+    folder = tmp_path / "site"
+    folder.mkdir()
+    jobs = Jobs(tmp_path)
+    jobs.write({"job_id": "site-1", "pid": 1, "output_dir": str(folder), "state": "running"})
+    monkeypatch.setattr(jobs, "running", lambda job: alive)
+    monkeypatch.setattr(server, "jobs", jobs)
+    monkeypatch.setattr(server, "_resolve", lambda crawl: folder)
+    return server, folder
+
+
+def _call(tool, *args):
+    return getattr(tool, "fn", tool)(*args)
+
+
+@pytest.mark.parametrize("tool", ["get_issues", "get_analysis", "build_report"])
+def test_a_running_crawl_is_never_scored(tmp_path, monkeypatch, tool):
+    server, folder = _job(tmp_path, monkeypatch)
+    with pytest.raises(ValueError, match="still being crawled"):
+        _call(getattr(server, tool), "site")
+    assert not (folder / "audit-summary.json").exists()
+
+
+@pytest.mark.parametrize("tool", ["get_issues", "build_report"])
+def test_a_failed_or_cancelled_crawl_is_never_scored(tmp_path, monkeypatch, tool):
+    server, folder = _job(tmp_path, monkeypatch, alive=False)
+    with pytest.raises(ValueError):
+        _call(getattr(server, tool), "site")
+    assert not (folder / "audit-summary.json").exists()
+
+
+def test_a_finished_crawl_is_readable_even_if_its_pid_was_reused(tmp_path, monkeypatch):
+    server, folder = _job(tmp_path, monkeypatch)
+    _write(folder / "internal_all.csv", INTERNAL_COLUMNS, [])
+    (folder / "runner.log").write_text("Crawling...\nDone: 4 URLs in 5s\n", encoding="utf-8")
+    assert _call(server.get_issues, "site")["issues"] == []
+
+
+def test_runner_reports_failure_when_nothing_was_exported(tmp_path, monkeypatch, capsys):
+    from screamingfrog_audit_mcp import runner
+    monkeypatch.setattr(runner, "find_binary", lambda: Path("frog"))
+    monkeypatch.setattr(runner, "run_spider", lambda *a, **k: None)
+    monkeypatch.setattr(sys, "argv", ["runner", "--url", "https://example.com", "--output", str(tmp_path)])
+    assert runner.main() == 1
+    assert "FAILED" in capsys.readouterr().out and not (tmp_path / "audit-summary.json").exists()
+
+
+def test_the_reason_for_an_error_reaches_the_model(tmp_path, monkeypatch):
+    import asyncio
+    server, _ = _job(tmp_path, monkeypatch)
+    try:
+        out = str(asyncio.run(server.server.call_tool("get_issues", {"crawl": "site"})))
+    except Exception as e:                      # some mcp versions raise, some return
+        out = str(e)
+    assert "still being crawled" in out

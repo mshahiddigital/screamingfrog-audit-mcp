@@ -18,6 +18,7 @@ files inside the crawl folder.
 from __future__ import annotations
 
 import csv
+import functools
 import json
 import os
 import re
@@ -34,8 +35,10 @@ from urllib.parse import urlparse
 # pinned 1.x. The decorator and run() signatures are identical across both.
 try:                                        # mcp >= 2.0
     from mcp.server.mcpserver import MCPServer as _Server
+    from mcp.server.mcpserver.exceptions import ToolError
 except ImportError:                         # mcp 1.x
     from mcp.server.fastmcp import FastMCP as _Server
+    from mcp.server.fastmcp.exceptions import ToolError
 
 from . import __version__
 from .analysis import full_analysis, summarize
@@ -139,7 +142,24 @@ def _check_allowed(url: str) -> None:
 
 # ── environment ──────────────────────────────────────────────────────────────
 
-@server.tool()
+def _tool(fn):
+    """Register a tool whose own error messages reach the model.
+
+    mcp 2.x shows only "Error executing tool <name>" for anything but ToolError,
+    which hid every message here that says what to do next.
+    """
+    @functools.wraps(fn)
+    def call(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except (ValueError, RuntimeError) as e:
+            raise ToolError(str(e)) from e
+
+    server.tool()(call)
+    return fn
+
+
+@_tool
 def check_install() -> dict:
     """Report whether Screaming Frog is installed, whether it is licensed, and
     what the current limits are. Call this first if anything else fails."""
@@ -196,7 +216,7 @@ def check_install() -> dict:
     return result
 
 
-@server.tool()
+@_tool
 def available_filters(kind: str = "export-tabs", contains: str = "") -> dict:
     """List the export names the INSTALLED Screaming Frog build accepts.
 
@@ -217,7 +237,7 @@ def available_filters(kind: str = "export-tabs", contains: str = "") -> dict:
 
 # ── crawling ─────────────────────────────────────────────────────────────────
 
-@server.tool()
+@_tool
 def start_crawl(url: str, label: str = "", full: bool = False,
                 everything: bool = False, config: str = "",
                 wait_seconds: int = 0) -> dict:
@@ -278,7 +298,7 @@ def start_crawl(url: str, label: str = "", full: bool = False,
     return crawl_status(job["job_id"])
 
 
-@server.tool()
+@_tool
 def crawl_status(job_id: str = "") -> dict:
     """Check a crawl started by start_crawl. Omit job_id for the most recent.
 
@@ -341,7 +361,7 @@ def crawl_status(job_id: str = "") -> dict:
     return result
 
 
-@server.tool()
+@_tool
 def cancel_crawl(job_id: str) -> dict:
     """Stop a running crawl. Exports already written are kept."""
     job = jobs.read(job_id)
@@ -354,7 +374,18 @@ def cancel_crawl(job_id: str) -> dict:
 
 # ── reading a finished crawl ─────────────────────────────────────────────────
 
-@server.tool()
+def _finished(crawl: str) -> Path:
+    """The crawl's folder, refused while a crawl is still writing to it."""
+    folder = _resolve(crawl)
+    job_id = jobs.running_in(folder)
+    if job_id:
+        raise ValueError(
+            f"{folder.name} is still being crawled, so there is no result yet. "
+            f"Poll crawl_status(job_id='{job_id}') until it says complete.")
+    return folder
+
+
+@_tool
 def list_crawls(limit: int = 25) -> dict:
     """List crawl folders in the audit root, newest first."""
     AUDIT_ROOT.mkdir(parents=True, exist_ok=True)
@@ -383,7 +414,7 @@ def list_crawls(limit: int = 25) -> dict:
     return {"audit_root": str(AUDIT_ROOT), "count": len(rows), "crawls": rows}
 
 
-@server.tool()
+@_tool
 def get_issues(crawl: str, priority: str = "", limit: int = 60,
                include_fixes: bool = True) -> dict:
     """The priority-ranked issue register from a finished crawl.
@@ -395,7 +426,7 @@ def get_issues(crawl: str, priority: str = "", limit: int = 60,
     priority       optional filter: High, Medium or Low
     include_fixes  include the description and how-to-fix text (verbose)
     """
-    folder = _resolve(crawl)
+    folder = _finished(crawl)
     path = folder / "audit-summary.json"
     if not path.exists():
         if not folder.exists():
@@ -425,7 +456,7 @@ def get_issues(crawl: str, priority: str = "", limit: int = 60,
     }
 
 
-@server.tool()
+@_tool
 def get_analysis(crawl: str, section: str = "") -> dict:
     """The derived analysis: what the SET of URLs means, not what each URL is.
 
@@ -434,7 +465,7 @@ def get_analysis(crawl: str, section: str = "") -> dict:
 
     section  return one section only. Omit for all of them (large).
     """
-    folder = _resolve(crawl)
+    folder = _finished(crawl)
     if not folder.exists():
         raise ValueError(f"No such crawl: {folder.name}. Call list_crawls.")
 
@@ -455,7 +486,7 @@ def get_analysis(crawl: str, section: str = "") -> dict:
             "sections": sorted(data), "analysis": data}
 
 
-@server.tool()
+@_tool
 def list_exports(crawl: str, contains: str = "") -> dict:
     """List the CSV exports in a crawl folder, with row counts.
 
@@ -483,7 +514,7 @@ def list_exports(crawl: str, contains: str = "") -> dict:
     return {"crawl": folder.name, "count": len(rows), "exports": rows}
 
 
-@server.tool()
+@_tool
 def read_export(crawl: str, export: str, columns: str = "", contains: str = "",
                 column: str = "", mode: str = "contains",
                 limit: int = 50, offset: int = 0) -> dict:
@@ -575,7 +606,7 @@ def _matcher(needle: str, mode: str):
     return lambda value: target in value.lower()
 
 
-@server.tool()
+@_tool
 def aggregate_export(crawl: str, export: str, group_by: str,
                      contains: str = "", column: str = "",
                      mode: str = "contains", metric: str = "",
@@ -648,7 +679,7 @@ def aggregate_export(crawl: str, export: str, group_by: str,
     }
 
 
-@server.tool()
+@_tool
 def storage_summary(limit: int = 25) -> dict:
     """Disk used by saved crawls, largest first.
 
@@ -682,7 +713,7 @@ def storage_summary(limit: int = 25) -> dict:
     }
 
 
-@server.tool()
+@_tool
 def delete_crawl(crawl: str, confirm: bool = False) -> dict:
     """Permanently delete one crawl folder and everything in it.
 
@@ -714,7 +745,7 @@ def delete_crawl(crawl: str, confirm: bool = False) -> dict:
 
 # ── reporting ────────────────────────────────────────────────────────────────
 
-@server.tool()
+@_tool
 def build_report(crawl: str, label: str = "", consolidate: bool = False) -> dict:
     """Write the branded deliverable for a finished crawl into its folder.
 
@@ -744,7 +775,7 @@ def build_report(crawl: str, label: str = "", consolidate: bool = False) -> dict
                  it on when the folder is a finished deliverable rather than a
                  crawl you are still asking questions about.
     """
-    folder = _resolve(crawl)
+    folder = _finished(crawl)
     if not folder.exists():
         raise ValueError(f"No such crawl: {folder.name}. Call list_crawls.")
     if not any(folder.glob("*.csv")):

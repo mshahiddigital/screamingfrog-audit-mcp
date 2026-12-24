@@ -3,6 +3,18 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.4.3] — 2026-12-24
+
+### Fixed
+
+- **An unfinished crawl could show 100/100 with no issues.** Asking for issues,
+  the analysis or a report while a crawl was running scored a half-empty folder.
+  These tools now say the crawl is still running.
+- **A crawl that failed or was cancelled could show 100/100 too.** With no crawl
+  export there is nothing to score, so it is now reported as failed.
+- **Error messages were hidden on mcp 2.x.** Claude saw only "Error executing tool",
+  not the reason or what to do next. The full message is shown again.
+
 ## [1.4.2] — 2026-12-23
 
 ### Fixed

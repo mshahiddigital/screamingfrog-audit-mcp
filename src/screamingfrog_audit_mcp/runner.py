@@ -44,7 +44,11 @@ def main() -> int:
     else:
         run_spider(binary, args.url, out_dir, args.everything, args.config)
 
-    summary = summarize(out_dir, args.url)
+    try:
+        summary = summarize(out_dir, args.url)
+    except ValueError as e:
+        print(f"FAILED: {e}", flush=True)
+        return 1
     stats = summary["stats"]
     print(f"Done: {stats['urls']} URLs in {time.time() - started:.0f}s "
           f"({summary['counts']['total_types']} issue types, "

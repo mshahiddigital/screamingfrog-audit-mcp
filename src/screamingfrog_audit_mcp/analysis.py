@@ -103,7 +103,15 @@ def health_score(issues: list[dict]) -> dict:
 
 
 def summarize(folder: Path, site: str) -> dict:
-    """Build (and cache) audit-summary.json for a finished crawl."""
+    """Build (and cache) audit-summary.json for a finished crawl.
+
+    A folder with no crawl export is refused: with nothing to read there are no
+    issues, and no issues would score a crawl that never happened 100/100.
+    """
+    if not any((folder / n).exists() for n in ("internal_all.csv", "internal_html.csv")):
+        raise ValueError(
+            f"No finished crawl in {folder.name}, so there is nothing to score. "
+            "It is still running, was cancelled, or failed. Check crawl_status.")
     issues = read_issues(folder)
     stats = crawl_stats(folder)
     summary = {
